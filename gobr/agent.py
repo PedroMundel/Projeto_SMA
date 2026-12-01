@@ -657,13 +657,14 @@ def _clause_numbers(file) -> set[int]:
 
 
 def check(gobr_text: str, description: str, notes: str = "", left_out_before: frozenset[int] = frozenset(),
-          declared_only: bool = False) -> tuple[list[str], list[str]]:
+          declared_only: bool = False, expressed_before: frozenset[int] = frozenset()) -> tuple[list[str], list[str]]:
     """Erros (o .gobr não serve e volta ao LLM) e alertas da cascata (pontos falhos para o usuário).
 
     Um número do pedido conta quando aparece numa cláusula (não no nome da regra) ou quando o LLM diz, nas
     notas, que o deixou de fora porque o GoBR não o expressa (ou disse num turno anterior: `left_out_before`).
     Com `declared_only`, só vale a linha das notas que diz isso com todas as letras: numa mudança, as notas contam o
-    que mudou ("de 14 para 15"), e citar o número não é deixá-lo de fora.
+    que mudou ("de 14 para 15"), e citar o número não é deixá-lo de fora. Número que a versão de origem punha numa
+    cláusula (`expressed_before`) o GoBR expressa: dizer que ficou de fora não vale.
     """
     if not gobr_text:
         return ["A resposta não trouxe um bloco ```gobr com o arquivo."], []
@@ -692,9 +693,14 @@ def check(gobr_text: str, description: str, notes: str = "", left_out_before: fr
                           f'ninguém. Para "nos últimos {day} dias", fique só com o filtro de atividade ou recência; '
                           f'para "há mais de {day} dias", só com o de inatividade.')
     absent = requested_numbers(description) - _clause_numbers(file)
+    dropped = sorted(absent & (expressed_before - left_out_before))
     said_left_out = (memory.declared_left_out(notes) if declared_only else index.numbers(notes)) | left_out_before
-    left_out = sorted(absent & said_left_out)
-    missing = sorted(absent - said_left_out)
+    left_out = sorted((absent & said_left_out) - set(dropped))
+    missing = sorted(absent - said_left_out - set(dropped))
+    if dropped:
+        errors.append(f"Números do pedido que a versão anterior punha numa cláusula e este arquivo tirou: "
+                      f"{', '.join(map(str, dropped))}. O GoBR expressa esses números: volte com as cláusulas da versão "
+                      "anterior que os usam.")
     if missing:
         errors.append(f"Números do pedido ausentes nas cláusulas do GoBR: {', '.join(map(str, missing))}. Ponha cada "
                       "um numa cláusula ou, se o GoBR não o expressa, diga depois do código o que ficou de fora, "
@@ -710,6 +716,12 @@ def _left_out_before(state: State) -> frozenset[int]:
     base = _base(state)
     asked_again = {n for c in state["mudancas"] for n in requested_numbers(c["depois"])}
     return (frozenset(base["fora"]) - asked_again if base else frozenset()) | frozenset(state.get("perdoados", []))
+
+
+def _expressed_before(state: State) -> frozenset[int]:
+    """Números que a versão de origem punha numa cláusula: o GoBR os expressa."""
+    base = _base(state)
+    return frozenset(_clause_numbers(_package(base["gobr"])[0])) if base else frozenset()
 
 
 def _block_spans(gobr_text: str) -> tuple[list[str], list[tuple]]:
@@ -808,7 +820,7 @@ def validate(state: State) -> State:
     gobr = canonical_forms(strip_comments(block.group(1).strip()), base["gobr"] if base else "") if block else ""
     notes = TOOL_MARKUP.sub("", (reply[:block.start()] + reply[block.end():]) if block else reply).strip()
     errors, alerts = check(gobr, memory.binding_text(state["descricao"]), notes, _left_out_before(state),
-                           declared_only=base is not None)
+                           declared_only=base is not None, expressed_before=_expressed_before(state))
     deliveries = state["entregas"] + 1
     if errors and deliveries >= MAX_DELIVERIES and not state["valido"]:
         pruned = _prune_unknown(gobr, notes, state)
@@ -1038,7 +1050,7 @@ def apply_p10(state: State) -> State:
     names = [e.block.name for e in invented]
     left = drop_rules(state["gobr"], [], ids=[e.block.id for e in invented])
     errors = check(left, memory.binding_text(state["descricao"]), state["notas"], _left_out_before(state),
-                   declared_only=_base(state) is not None)[0] if names else ["nada a tirar"]
+                   declared_only=_base(state) is not None, expressed_before=_expressed_before(state))[0] if names else ["nada a tirar"]
     if errors:
         return {}
 

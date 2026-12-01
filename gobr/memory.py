@@ -26,6 +26,7 @@ QUESTION = re.compile(r"\?|^\W*(qual|quais|quant\w*|como|por ?que|quem|onde|quan
                       r"duvida|entend\w*|lembr\w*)\b")
 ANSWER_PREFIX = "Resposta do usuário ("
 CHANGED_ANSWER_PREFIX = "Pedido do usuário ("
+SENTENCE_END = re.compile(r"[.;](?=\s|$)|\n")  # "1.500,00" não termina frase
 HISTORY_CHARS = 4000  # ~1.000 tokens: o efeito dos turnos já está no pedido e no arquivo
 MESSAGE_CHARS = 500
 
@@ -201,19 +202,42 @@ def segment_of(rule_name: str, segments: list[dict]) -> dict | None:
     return next((s for key, s in named if name == key or name.startswith(key + ":")), None)
 
 
+def _sentences(line: str) -> list[str]:
+    return [s.strip() for s in SENTENCE_END.split(line) if s.strip()]
+
+
+def _changed_parts(change: dict) -> list[str]:
+    """As frases que a mudança mexe: as de um lado que não estão no outro; linha incluída ou removida vai inteira.
+
+    Num pedido escrito numa linha só, trocar a frequência de um segmento não mexe nas frases dos outros.
+    """
+    before, after = _sentences(change["antes"]), _sentences(change["depois"])
+    if not before or not after:
+        return before + after
+    return [s for s in before if s not in after] + [s for s in after if s not in before]
+
+
+def _names(name: str, text: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(fold(name))}(?!\w)", fold(text)) is not None
+
+
 def mentioned(name: str, changes: list[dict], message: str = "") -> bool:
-    """O nome aparece, como palavra inteira, na mensagem ou nas linhas que mudaram ("ativo" não está em "inativo")."""
-    text = fold("\n".join([message] + [c["antes"] + "\n" + c["depois"] for c in changes]))
-    return re.search(rf"(?<!\w){re.escape(fold(name))}(?!\w)", text) is not None
+    """O nome aparece, como palavra inteira, na mensagem ou nas frases que mudaram ("ativo" não está em "inativo")."""
+    return _names(name, "\n".join([message] + [p for c in changes for p in _changed_parts(c)]))
 
 
 def touched(segment: dict, changes: list[dict], message: str = "") -> bool:
-    """A mudança cita o segmento pelo nome ou mexe na linha do pedido de onde ele saiu."""
+    """A mudança cita o segmento pelo nome ou mexe na linha do pedido de onde ele saiu.
+
+    Se a linha que mudou cita o segmento pelo nome, só o nome decide: a frase dele não mudou, ou `mentioned` a teria
+    achado. A linha de origem só conta quando o nome não está nela.
+    """
     if mentioned(segment["segmento"], changes, message):
         return True
     origin = fold(segment["trecho"])
     return bool(origin) and any(origin in fold(c[side]) or (c[side] and fold(c[side]) in origin)
-                                for c in changes for side in ("antes", "depois"))
+                                for c in changes if not _names(segment["segmento"], f'{c["antes"]}\n{c["depois"]}')
+                                for side in ("antes", "depois"))
 
 
 def is_global(changes: list[dict], segments: list[dict]) -> bool:

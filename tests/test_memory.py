@@ -174,6 +174,12 @@ class KeepSegmentsTest(unittest.TestCase):
         self.assertEqual(self.keep(new, [{"antes": line, "depois": line.replace("14", "15")}], old=old),
                          {"Curva A": 15, "Curva B": 15})
 
+    def test_one_line_request_freezes_the_sentence_that_did_not_change(self):
+        line = "Ativo: critério, 14 dias. Inativo: critério, 28 dias."
+        changes = [{"antes": line, "depois": line.replace("14", "15")}]
+        self.assertEqual(self.keep([seg("Ativo", 15, line), seg("Inativo", 0, line)], changes, "ativo para 15"),
+                         {"Ativo": 15, "Inativo": 28})
+
     def test_change_that_names_no_segment_freezes_nothing(self):
         new = [seg("Ativo", 10), seg("Inativo", 10)]
         self.assertEqual(self.keep(new, [{"antes": "", "depois": "Todos os grupos a cada 10 dias"}]),
@@ -253,6 +259,14 @@ class UntouchedChangesTest(unittest.TestCase):
                            message="inclua prospect, 7 dias")
         self.assertEqual(len(found), 1)
         self.assertIn("ordem", found[0])
+
+    def test_request_in_one_line_judges_the_sentence_that_did_not_change(self):
+        line = "Ativo: pedido nos últimos 60 dias, ticket acima de 1.500,00, 14 dias. Inativo: os demais, 28 dias."
+        changes = [{"antes": line, "depois": line.replace("14 dias", "15 dias")}]
+        found = self.check(BOTH_CHANGED, changes=changes, message="agora o ativo a cada 15 dias")
+        self.assertEqual(len(found), 1)
+        self.assertIn('"Inativo"', found[0])
+        self.assertEqual(self.check(ACTIVE_15, changes=changes, message="agora o ativo a cada 15 dias"), [])
 
     def test_segment_that_changed_in_the_triage_is_not_judged(self):
         changed = [self.SEGMENTS[0], {**self.SEGMENTS[1], "frequencia_dias": 30}]
@@ -583,6 +597,15 @@ class ConversationTest(AgentFixture):
         read = change(3, "Capacidade: 35 clientes por semana")
         out = self.turn(ScriptedChat(fenced(ACTIVE_15, ""), interpret=[read], triage=[TRIAGED_15]), "capacidade de 35 por semana")
         self.assertTrue(any("35" in e for e in out["erros"]))  # o usuário voltou a pedir o 35: tem de ser tratado de novo
+
+    def test_number_the_last_version_had_in_a_clause_cannot_be_declared_left_out(self):
+        self.started()
+        lost = ACTIVE_15.replace("recencia de positivacao global em 60 dias", "ativos para o vendedor")
+        chat = ScriptedChat(fenced(lost, "60 dias: o GoBR não tem cláusula para isso."), fenced(ACTIVE_15, ""),
+                            interpret=[TO_15], triage=[TRIAGED_15])
+        out = self.turn(chat, "troque o ativo para 15 dias")
+        self.assertIn("60", chat.received[1][-1]["content"])
+        self.assertEqual((out["erros"], out["entregas"], out["gobr"]), ([], 2, ACTIVE_15.strip()))
 
     def test_triage_noise_on_untouched_segments_is_ignored(self):
         self.started()

@@ -48,6 +48,10 @@ Visão geral e comandos: `README.md`. Estado da sessão: `HANDOFF.md`.
 - Mensagem do validador mandando tirar a cláusula não reconhecida: hipótese de ter apagado os filtros da `regra_145`; agora manda procurar a forma certa antes (2026-11-24).
 - Checagem de "regra de atributo tardia" sem restrição: acusaria 80 regras reais em 25 arquivos; só vale para segmento sem número (2026-11-24).
 - Métrica por cliente sem média por regra: uma regra só dava 92% no V1Vidros (2026-11-24).
+- Tirar cláusula redundante e trocar o escopo só para igualar ao gabarito: subia os 3 exemplos e desfazia o V1Vidros em uso real; ficou só a troca de sinônimos provados iguais (2026-11-24).
+- Rótulo "Premissa P12:" no prompt: derrubou o V1Vidros de 100 para 80; a P12 vive no código e no aviso, não no prompt (2026-11-25).
+- Poupar da P10 a regra igual à da versão anterior (`_unchanged_names`): mantinha frequência que o usuário tirou (auditoria, 2026-11-25).
+- Casar o segmento por uma palavra do nome: apagava linha alheia ("Não compradores" com "não agendar os MEI"); só o nome inteiro (2026-11-25).
 
 ## Domain guides
 

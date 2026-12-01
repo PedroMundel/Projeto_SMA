@@ -105,3 +105,15 @@ Depois da 1ª rodada com o LLM real, lendo as conversas:
 - **Bloqueio novo** tem de vir antes das regras de frequência (`late_blocks`, pelo alerta da cascata): divergência em
   código. A avaliação ganhou `bloqueia_antes`.
 - **Numeração** da lista copiada pelo LLM ("4. Inadimplentes") é retirada pelo código.
+
+## 8. O que mudou depois da conversa num clone novo (2026-12-01)
+
+Numa conversa com o LLM real (`docs/claude/conversa-clone-2026-12-01.md`), o pedido estava numa linha só. Ao mudar a
+frequência dos ativos, o agente trocou `recencia de positivacao em 30 dias` por `ativos para o vendedor`, reescreveu a
+regra dos inativos (não citada) e disse nas notas que o GoBR não expressa 30, 31 e 90. Passou pelos dois guardas:
+
+- **Número que a versão de origem punha numa cláusula** (`check(expressed_before=...)`) não pode ser declarado de
+  fora: o GoBR o expressa. Volta ao agente como erro do validador.
+- **Frases, não linhas** (`memory._changed_parts`): numa linha com vários segmentos, a mudança só toca as frases que
+  mudaram. Se a linha cita o segmento pelo nome, só o nome decide; a linha de origem (`trecho`) conta quando o nome
+  não está nela. Com isso, `untouched_changes` julga e `keep_segments` congela os segmentos das frases que não mudaram.
