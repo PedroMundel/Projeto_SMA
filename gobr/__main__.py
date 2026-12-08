@@ -25,6 +25,8 @@
         turno (mudar, perguntar, desfazer, pedido novo); linha vazia ou /sair encerra, /memoria mostra o que está
         guardado. Com --conversa, retoma de onde parou, até no meio de uma pergunta
   python -m gobr conversas [--memoria BANCO.db]   Conversas guardadas
+  python -m gobr web [--conversa NOME] [--porta 7860] [--memoria BANCO.db] [--servidor URL] [--manual-inteiro]
+        a mesma conversa numa página (Gradio), com os passos do grafo; só em 127.0.0.1 (de fora, túnel SSH)
   python -m gobr avaliar-memoria <casos.json> <dir_saida> [--modo memoria|concatenada|nenhuma]
         roda as conversas roteirizadas e confere as saídas esperadas de cada turno
   python -m gobr avaliar-agente --consultas <arquivo.json> --gabaritos <dir_gobr> <dir_saida> [--manual-inteiro]
@@ -282,6 +284,17 @@ def run_agent(text: str, conversation: str, db: Path, server: str, whole_manual:
             raise SystemExit(f"A conversa está guardada. Para refazer este turno: {again}\n"
                              f'Para trocá-lo por outra mensagem: {again} "<mensagem>"') from exc
     print(f"Conversa guardada. Retome com: {again}", file=sys.stderr)
+
+
+def run_web(conversation: str, db: Path, server: str, whole_manual: bool, port: int) -> None:
+    """A conversa numa página (Gradio), só em 127.0.0.1; de outra máquina, por túnel SSH."""
+    from gobr import agent, web
+
+    with agent.open_memory(db) as saver:
+        app = web.build_app(agent.build_graph(agent_resources(server, whole_manual), saver), conversation)
+        print(f"Abra http://127.0.0.1:{port} (de outra máquina: ssh -L {port}:127.0.0.1:{port} <usuário>@<pc>)",
+              file=sys.stderr)
+        app.launch(server_name="127.0.0.1", server_port=port, share=False)
 
 
 def list_conversations(db: Path) -> None:
@@ -613,7 +626,10 @@ def main() -> None:
     agent_cmd.add_argument("texto", nargs="?", default="")
     agent_cmd.add_argument("--conversa", default="")
     list_cmd = commands.add_parser("conversas")
-    for cmd in (agent_cmd, list_cmd):
+    web_cmd = commands.add_parser("web")
+    web_cmd.add_argument("--conversa", default="")
+    web_cmd.add_argument("--porta", type=int, default=7860)
+    for cmd in (agent_cmd, list_cmd, web_cmd):
         cmd.add_argument("--memoria", type=Path, default=MEMORY_DB)
     memory_cmd = commands.add_parser("avaliar-memoria")
     memory_cmd.add_argument("casos", type=Path)
@@ -644,7 +660,7 @@ def main() -> None:
     confer_cmd.add_argument("arquivos", type=Path, nargs="+")
     confer_cmd.add_argument("--consultas", type=Path, required=True)
     confer_cmd.add_argument("--servidor", default=LLM_SERVER)
-    for cmd in (agent_cmd, agent_eval_cmd, questions_cmd, memory_cmd):
+    for cmd in (agent_cmd, agent_eval_cmd, questions_cmd, memory_cmd, web_cmd):
         cmd.add_argument("--servidor", default=LLM_SERVER)
         cmd.add_argument("--manual-inteiro", action="store_true")
     args = parser.parse_args()
@@ -676,6 +692,8 @@ def main() -> None:
         run_agent(args.texto, args.conversa, args.memoria, args.servidor, args.manual_inteiro)
     elif args.command == "conversas":
         list_conversations(args.memoria)
+    elif args.command == "web":
+        run_web(args.conversa, args.memoria, args.servidor, args.manual_inteiro, args.porta)
     elif args.command == "avaliar-memoria":
         evaluate_memory(args.casos, args.saida, args.modo, args.servidor, args.manual_inteiro)
     elif args.command == "avaliar-agente":

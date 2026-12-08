@@ -7,8 +7,8 @@ Visão geral e comandos: `README.md`. Estado da sessão: `HANDOFF.md`.
 
 ## Comandos
 
-- Testes: `python -m unittest tests.test_gobr tests.test_index tests.test_manual tests.test_agent tests.test_memory tests.test_outcomes tests.test_similarity tests.test_equality`
-- Agente: `python -m gobr agente|conversas|avaliar-agente|avaliar-perguntas|avaliar-memoria|conferir|comparar|igualdade|cosseno|cosseno-respostas ...`
+- Testes: `python -m unittest tests.test_gobr tests.test_index tests.test_manual tests.test_agent tests.test_memory tests.test_outcomes tests.test_similarity tests.test_equality tests.test_web`
+- Agente: `python -m gobr agente|web|conversas|avaliar-agente|avaliar-perguntas|avaliar-memoria|conferir|comparar|igualdade|cosseno|cosseno-respostas ...`
 - LLM: llama-server local, na RTX 5060 (desde 2026-11-24, sem SSH): `E:\tools\llama.cpp-b11770\llama-server.exe -m E:\tools\models\Qwen3.6-35B-A3B-UD-IQ4_XS.gguf -ngl 999 --n-cpu-moe 30 -c 32768 -np 1 --jinja --host 127.0.0.1 --port 8080`; com ele no ar, rode o agente com `CUDA_VISIBLE_DEVICES=-1` (a VRAM está cheia)
 - Pacotes: `python -m gobr contexto|entrada|pendentes|consolidar|cobertura ...` (ver docstring de `gobr/__main__.py`)
 - Índice: `python -m gobr indexar|buscar|avaliar-indice ...`; rode com `HF_HUB_OFFLINE=1` (modelos em cache)

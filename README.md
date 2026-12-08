@@ -197,6 +197,13 @@ python -m gobr agente --conversa minha-empresa "Ativos: compra nos últimos 30 d
 python -m gobr conversas
 ```
 
+A mesma conversa numa página web (exige `gradio`, testado com 6.10.0), com os passos do grafo enquanto o turno roda.
+Escuta só em `127.0.0.1`; de outra máquina, abra por um túnel SSH (roteiro da demo em `docs/demo_web.md`):
+
+```bash
+python -m gobr web --conversa minha-empresa
+```
+
 Conversas roteirizadas, com as saídas esperadas de cada turno (`--modo concatenada` e `--modo nenhuma` são as
 linhas de base):
 
